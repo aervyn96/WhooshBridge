@@ -102,6 +102,7 @@
   "Dossier application absent": "App folder not found",
   "Composant Garmin introuvable. Installez les dépendances Python ou utilisez l’application empaquetée.": "Garmin component not found. Install the Python dependencies or use the bundled app.",
   "Garmin ne répond plus. Vérifiez Garmin Connect avant de réessayer, puis réessayez la session enregistrée.": "Garmin is not responding. Check Garmin Connect, then retry the saved session.",
+  "Le composant Garmin s’est arrêté avant de répondre. Vérifiez que l’application est compatible avec cette version de macOS, puis réessayez.": "The Garmin component stopped before responding. Check that the app is compatible with this version of macOS, then try again.",
   "Réponse Garmin invalide": "Invalid Garmin response",
   "Erreur Garmin": "Garmin error",
   "Restauration Garmin non confirmée": "Garmin session restoration not confirmed",

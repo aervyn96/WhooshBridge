@@ -76,7 +76,7 @@ Whoosh Bridge was **vibe coded**: its desktop app was developed iteratively with
 - MyWhoosh and Garmin Connect accounts.
 - The numeric Unit ID of your Garmin device. The **?** button next to the field explains where to find it.
 
-To build: Rust 1.88 or newer (current stable recommended), Xcode Command Line Tools, and Python 3.11+ (Python 3.12 recommended). The built app bundles its Python Garmin component; users do not need to install Python separately.
+To build: Rust 1.88 or newer (current stable recommended), Xcode Command Line Tools, and Python 3.11+ (Python 3.12 recommended) built for macOS 14 or earlier (for example the python.org universal2 installer). The built app bundles its Python Garmin component; users do not need to install Python separately.
 
 ## Build and launch
 

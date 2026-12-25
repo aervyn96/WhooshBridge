@@ -4,7 +4,7 @@ use std::{
     io::{BufRead, BufReader, Write},
     path::Path,
     process::{Child, ChildStdin, Command, Stdio},
-    sync::mpsc::{self, Receiver},
+    sync::mpsc::{self, Receiver, RecvTimeoutError},
     time::Duration,
 };
 
@@ -73,9 +73,17 @@ impl Garmin {
     fn receive(&mut self) -> Result<Value> {
         let line = match self.output.recv_timeout(Duration::from_secs(120)) {
             Ok(line) => line,
-            Err(_) => {
+            Err(RecvTimeoutError::Timeout) => {
                 let _ = self.child.kill();
+                let _ = self.child.wait();
+                crate::diagnostics::record("garmin.bridge", "timeout");
                 bail!("Garmin ne répond plus. Vérifiez Garmin Connect avant de réessayer, puis réessayez la session enregistrée.");
+            }
+            Err(RecvTimeoutError::Disconnected) => {
+                let _ = self.child.kill();
+                let _ = self.child.wait();
+                crate::diagnostics::record("garmin.bridge", "exited");
+                bail!("Le composant Garmin s’est arrêté avant de répondre. Vérifiez que l’application est compatible avec cette version de macOS, puis réessayez.");
             }
         };
         let response: Value = serde_json::from_str(&line).context("Réponse Garmin invalide")?;
