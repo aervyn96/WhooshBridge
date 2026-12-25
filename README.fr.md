@@ -72,7 +72,7 @@ Whoosh Bridge a été **vibe codé** : son application de bureau a été dévelo
 
 ## Construire et lancer
 
-Prérequis : macOS 14+, Rust 1.88 ou plus récent (version stable actuelle recommandée), outils de ligne de commande Xcode et Python 3.11+ (3.12 recommandé).
+Prérequis : macOS 14+, Rust 1.88 ou plus récent (version stable actuelle recommandée), outils de ligne de commande Xcode et Python 3.11+ (3.12 recommandé) construit pour macOS 14 ou antérieur (par exemple l’installateur universal2 de python.org).
 
 ```bash
 WHOOSH_PYTHON="$(command -v python3.12)" bash desktop/scripts/build-macos.sh
