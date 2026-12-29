@@ -4,17 +4,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Whoosh Bridge</title>
         <item>
-            <title>1.0.0</title>
-            <pubDate>Wed, 11 Nov 2026 17:31:04 +0100</pubDate>
+            <title>1.0.1</title>
+            <pubDate>Tue, 29 Dec 2026 13:04:30 +0100</pubDate>
             <link>https://github.com/aervyn96/WhooshBridge</link>
-            <sparkle:version>6</sparkle:version>
-            <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+            <sparkle:version>7</sparkle:version>
+            <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/aervyn96/WhooshBridge/releases/download/v1.0.0/Whoosh-Bridge-1.0.0-macos-arm64.zip" length="21714766" type="application/octet-stream" sparkle:edSignature="BAHftW28IXgTybfjch65qQZnSQiMsvS5NkV5U0CzvbM4DPMJW5HXKKycPitx6EpS93AZj8pw4MQ2u9NEM1qjAQ=="></enclosure>
+            <enclosure url="https://github.com/aervyn96/WhooshBridge/releases/download/v1.0.1/Whoosh-Bridge-1.0.1-macos-arm64.zip" length="21930469" type="application/octet-stream" sparkle:edSignature="ohS8nDIl9gZaB12DNqg1G22LswmIgSzie40IOwqjivnUxi84gpQ+s19imFA4ixvrfLY/ACaxNcJeYdC4qWrzCA=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: g0P8HpqvD9bYri1soNflUWf6MkBar0YK65GxTfR5S03qIbzQE6MqsPz2bJrNaNGqesu75ADBPUf7hX194ZxlBQ==
+edSignature: Awr243dvMeGoB6BTObLvgn+GK2JAUKuXJljLm/Dj89+UdWwOgGekW89bop6Qine/STOx8PuSl/g5Zgvb/ZQVAw==
 length: 1213
 -->
