@@ -21,6 +21,16 @@ Garmin connection fix for macOS 26 and earlier. GitHub tag: `v1.0.1`. Sparkle bu
   and check every binary in the packaged app against the macOS 14 minimum.
 - Document the Python requirement in the English and French READMEs.
 
+### Validation
+
+- Local Rust, Clippy, Python, JavaScript, SwiftUI model and native updater lifecycle
+  checks passed; 26 synthetic FIT exports were independently decoded.
+- No binary in the packaged app requires a macOS version newer than 14.0, and the
+  bundled Garmin component starts on the build Mac.
+- The arm64 appcast and application ZIP were signed with Sparkle Ed25519 and verified locally.
+- Not verified: launch on macOS 26 or earlier, a real Garmin import, public update
+  delivery and GitHub CI (no macOS runner was assigned).
+
 ### Installation notes
 
 - Apple Silicon package: `Whoosh-Bridge-1.0.1-macos-arm64.zip`; macOS 14+.
