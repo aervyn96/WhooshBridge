@@ -3,7 +3,7 @@
 <p align="center">Your MyWhoosh rides. Your Garmin device.</p>
 <p align="center">English · <a href="README.fr.md">Français</a></p>
 
-**Version 1.0.0 · macOS 14+ · Apple Silicon · By Nathan Paternotte**
+**Version 1.0.1 · macOS 14+ · Apple Silicon · By Nathan Paternotte**
 
 A native SwiftUI macOS app that lets you select MyWhoosh cycling activities, prepare their FIT files with a consistent Garmin Edge identity, and upload them to Garmin Connect.
 
@@ -15,7 +15,7 @@ A native SwiftUI macOS app that lets you select MyWhoosh cycling activities, pre
 
 ## Install V1
 
-Download `Whoosh-Bridge-1.0.0-macos-arm64.zip` from the
+Download `Whoosh-Bridge-1.0.1-macos-arm64.zip` from the
 [GitHub Releases](https://github.com/aervyn96/WhooshBridge/releases) page, unzip it,
 and move **Whoosh Bridge.app** to Applications. The app bundles its Rust helpers
 and Python Garmin component; no development tools are needed to run it.
@@ -26,7 +26,7 @@ The app is **locally ad-hoc signed, without Apple notarization**. macOS may show
 first-launch security warning. Sparkle signs and verifies update archives and the
 update feed separately; it does not provide Apple Developer ID signing.
 
-See [the V1 changelog](CHANGELOG.md#100--2026-11-11) for the release details.
+See [the 1.0.1 changelog](CHANGELOG.md#101--2026-12-29) for the release details.
 
 ## What it does
 

@@ -25,8 +25,8 @@ English/French setting.
 3. Generate the signed feed, specifying the exact future GitHub Release tag:
 
    ```bash
-   python3.12 scripts/prepare-update.py --tag v1.0.0 \
-     --archive dist/Whoosh-Bridge-1.0.0-macos-arm64.zip
+   python3.12 scripts/prepare-update.py --tag v1.0.1 \
+     --archive dist/Whoosh-Bridge-1.0.1-macos-arm64.zip
    ```
 
    The signing tools use the Keychain account `com.mywhooshbridge.updates`.

@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.0.1 — 2026-12-29
+
+Garmin connection fix for macOS 26 and earlier. GitHub tag: `v1.0.1`. Sparkle build: **7**.
+
+### Fixed
+
+- Fix Garmin sign-in failing on macOS 26 and earlier with “Garmin is not responding”.
+  The Garmin component bundled in 1.0.0 required macOS 27 and could not start on
+  older systems. Reported in [#8](https://github.com/aervyn96/WhooshBridge/issues/8),
+  fixed by [@ricardoleal](https://github.com/ricardoleal) in
+  [#10](https://github.com/aervyn96/WhooshBridge/pull/10).
+- Show a specific message, in French and English, when the Garmin component stops
+  before responding, instead of reporting a Garmin timeout. Local diagnostics now
+  distinguish the two cases.
+
+### Build
+
+- Refuse to build with a Python framework that targets a macOS version newer than 14,
+  and check every binary in the packaged app against the macOS 14 minimum.
+- Document the Python requirement in the English and French READMEs.
+
+### Installation notes
+
+- Apple Silicon package: `Whoosh-Bridge-1.0.1-macos-arm64.zip`; macOS 14+.
+- Update from **Whoosh Bridge → Check for Updates…**, or download the ZIP manually.
+- The app remains ad-hoc signed and is not notarized by Apple. macOS may show a
+  first-launch warning or ask for Keychain access again after the update.
+
 ## 1.0.0 — 2026-11-11
 
 First stable version. GitHub tag: `v1.0.0`. Sparkle build: **6**.
