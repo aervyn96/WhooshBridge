@@ -60,6 +60,20 @@ def classify_upload(response):
     return {"type": "error", "code": "upload_unconfirmed_result" if isinstance(result, dict) else "upload_unconfirmed_body", "message": "Réponse Garmin sans confirmation d’import. Vérifiez Garmin Connect avant de réessayer."}
 
 
+def upload_with_title(client, path, title):
+    """Upload first; only rename once Garmin has confirmed an activity ID."""
+    result = classify_upload(client.upload_activity(path))
+    if result["type"] != "uploaded" or not isinstance(title, str) or not title.strip():
+        return result
+    try:
+        client.set_activity_name(str(result["activity_id"]), title)
+        result["title_applied"] = True
+    except Exception:
+        # The upload is already confirmed; a rename failure is only a warning.
+        result["title_applied"] = False
+    return result
+
+
 def http_status(exc):
     """Garth wraps requests.HTTPError in .error, not .response."""
     pending, seen = [exc], set()
@@ -170,7 +184,7 @@ def main():
                 client = candidate
                 send(checkpoint(client, {"type": "ready"}))
             elif request["op"] == "upload" and client is not None:
-                send(checkpoint(client, classify_upload(client.upload_activity(request["path"]))))
+                send(checkpoint(client, upload_with_title(client, request["path"], request.get("name"))))
             else:
                 send({"type": "error", "code": "session_missing", "message": "Reconnectez-vous à Garmin Connect."})
         except Exception as exc:

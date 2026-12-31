@@ -51,6 +51,11 @@ hardware revisions are invalidated. Nonzero accessory indices remain unchanged.
 `device_info.software_version` uses scale 100; `file_creator.software_version`
 contains the raw release integer. Header and file CRCs are regenerated.
 
+After Garmin confirms an upload with an activity ID, the MyWhoosh ride name is
+applied to that activity with a separate Garmin Connect rename request. A rename
+failure keeps the confirmed import and reports a title warning. Duplicate and
+receipt-only uploads are never renamed.
+
 This does not calculate or fabricate Training Effect, VO₂max or training load.
 Real Garmin physiological processing must be verified independently of local tests.
 

@@ -14,7 +14,7 @@ use whoosh_bridge::{
     mywhoosh::Activity,
     session_store::DevicePreferences,
     telemetry::Telemetry,
-    worker::{Command, Event, Worker},
+    worker::{Command, Event, Worker, IMPORTED_MESSAGE, IMPORTED_TITLE_NOT_APPLIED_MESSAGE},
 };
 
 #[derive(Deserialize)]
@@ -145,15 +145,7 @@ fn main() {
                     json!({"event":"progress","message":i18n::t(message),"fraction":fraction})
                 }
                 Event::Result(id, message, success) => {
-                    let outcome = if !success {
-                        "failed"
-                    } else if message == "Import confirmé" {
-                        "imported"
-                    } else if message == "Déjà sur Garmin Connect" {
-                        "duplicate"
-                    } else {
-                        "received"
-                    };
+                    let outcome = result_outcome(success, &message);
                     json!({"event":"result","id":id,"message":i18n::t(message),"outcome":outcome})
                 }
                 Event::Error(message) => json!({"event":"error","message":i18n::t(message)}),
@@ -246,9 +238,30 @@ fn main() {
     drop(worker.commands);
     let _ = events.join();
 }
+fn result_outcome(success: bool, message: &str) -> &'static str {
+    if !success {
+        "failed"
+    } else if message == IMPORTED_MESSAGE || message == IMPORTED_TITLE_NOT_APPLIED_MESSAGE {
+        "imported"
+    } else if message == "Déjà sur Garmin Connect" {
+        "duplicate"
+    } else {
+        "received"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn keeps_title_warning_as_confirmed_import() {
+        assert_eq!(result_outcome(true, IMPORTED_MESSAGE), "imported");
+        assert_eq!(
+            result_outcome(true, IMPORTED_TITLE_NOT_APPLIED_MESSAGE),
+            "imported"
+        );
+        assert_eq!(result_outcome(false, IMPORTED_MESSAGE), "failed");
+    }
     #[test]
     fn decodes_native_device_preferences() {
         let command = r#"{"command":"preferences","value":{"telemetry_enabled":false,"telemetry_decision":false,"selected":4440,"language":false,"units":{"4440":123456789}}}"#;

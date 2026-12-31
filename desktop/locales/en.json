@@ -88,6 +88,7 @@
   "Envoi vers Garmin : {}": "Uploading to Garmin: {}",
   "Annulé avant envoi": "Cancelled before upload",
   "Import confirmé": "Import confirmed",
+  "Import confirmé. Le titre n’a pas pu être appliqué dans Garmin Connect.": "Import confirmed. The title could not be applied in Garmin Connect.",
   "Déjà sur Garmin Connect": "Already on Garmin Connect",
   "Fichier reçu par Garmin. Le traitement peut prendre un moment ; consultez Garmin Connect.": "File received by Garmin. Processing may take a moment; check Garmin Connect.",
   "{} / {} sorties traitées": "{} / {} rides processed",

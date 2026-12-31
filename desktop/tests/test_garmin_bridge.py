@@ -168,6 +168,63 @@ class BridgeTests(TestCase):
         result = self.run_protocol([{"op":"login","email":"test","password":"test"},{"op":"upload","path":"test.fit"}], Fake)
         self.assertEqual(result[-1], {"type":"uploaded", "activity_id":321})
 
+    def test_applies_ride_title_after_confirmed_upload(self):
+        renamed = []
+        class Fake:
+            def __init__(self, *args, **kwargs): pass
+            def login(self): pass
+            def upload_activity(self, path):
+                return {"detailedImportResult": {"successes": [{"internalId": 321}]}}
+            def set_activity_name(self, activity_id, title):
+                renamed.append((activity_id, title))
+        title = "MyWhoosh - Week01_Day02_VO2Max_introduttivo_43"
+        result = self.run_protocol([
+            {"op": "login", "email": "test", "password": "test"},
+            {"op": "upload", "path": "test.fit", "name": title},
+        ], Fake)
+        self.assertEqual(result[-1], {"type": "uploaded", "activity_id": 321, "title_applied": True})
+        self.assertEqual(renamed, [("321", title)])
+
+    def test_title_failure_keeps_confirmed_upload(self):
+        class Fake:
+            def __init__(self, *args, **kwargs): pass
+            def login(self): pass
+            def upload_activity(self, path):
+                return {"detailedImportResult": {"successes": [{"internalId": 321}]}}
+            def set_activity_name(self, activity_id, title):
+                raise RuntimeError("private token")
+        result = self.run_protocol([
+            {"op": "login", "email": "test", "password": "test"},
+            {"op": "upload", "path": "test.fit", "name": "Ride title"},
+        ], Fake)[-1]
+        self.assertEqual(result, {"type": "uploaded", "activity_id": 321, "title_applied": False})
+        self.assertNotIn("private", str(result))
+
+    def test_renames_only_confirmed_upload_with_title(self):
+        renamed = []
+        class Fake:
+            def __init__(self, upload_response, *args, **kwargs):
+                self.response = upload_response
+            def login(self): pass
+            def upload_activity(self, path):
+                return self.response
+            def set_activity_name(self, activity_id, title):
+                renamed.append((activity_id, title))
+        for response, title in [
+            ({"detailedImportResult": {"failures": [{"messages": [{"code": 202}]}]}}, "Ride"),
+            ({"detailedImportResult": {"uploadId": 123, "successes": [], "failures": []}}, "Ride"),
+            ({"detailedImportResult": {"successes": [{"internalId": 9}]}}, None),
+            ({"detailedImportResult": {"successes": [{"internalId": 9}]}}, "   "),
+        ]:
+            request = {"op": "upload", "path": "test.fit"}
+            if title is not None:
+                request["name"] = title
+            result = self.run_protocol([
+                {"op": "login", "email": "test", "password": "test"}, request
+            ], lambda *args, **kwargs: Fake(response, *args, **kwargs))
+            self.assertIn(result[-1]["type"], ("duplicate", "received", "uploaded"))
+        self.assertEqual(renamed, [])
+
     def test_receipt_without_activity_id_is_received_not_failed_or_confirmed(self):
         from requests import Response
         response = Response(); response.status_code = 202
