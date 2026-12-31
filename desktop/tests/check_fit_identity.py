@@ -8,11 +8,34 @@ import tempfile
 from fit_tool.fit_file import FitFile
 
 ROOT = Path(__file__).resolve().parents[2]
-RUSTC = shutil.which('rustc')
-if RUSTC is None and (Path.home()/'.cargo/bin/rustc').is_file():
-    RUSTC = str(Path.home()/'.cargo/bin/rustc')
-if RUSTC is None:
-    raise RuntimeError('rustc is not on PATH. Activate the Rust toolchain before running this check.')
+def tool(name):
+    path = shutil.which(name)
+    if path is None and (Path.home()/'.cargo/bin'/name).is_file():
+        path = str(Path.home()/'.cargo/bin'/name)
+    if path is None:
+        raise RuntimeError(f'{name} is not on PATH. Activate the Rust toolchain before running this check.')
+    return path
+RUSTC = tool('rustc')
+CARGO = tool('cargo')
+
+def anyhow_rlib():
+    result = subprocess.run(
+        [CARGO, 'build', '--manifest-path', str(ROOT/'desktop/Cargo.toml'),
+         '--locked', '--lib', '--message-format=json'],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f'cargo build failed while locating anyhow:\n{result.stderr}')
+    for line in result.stdout.splitlines():
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if message.get('reason') == 'compiler-artifact' and message.get('target', {}).get('name') == 'anyhow':
+            for filename in message.get('filenames', []):
+                if filename.endswith('.rlib'):
+                    return Path(filename)
+    raise RuntimeError('Cargo did not report an anyhow rlib artifact.')
 
 def crc(data):
     value = 0
@@ -57,9 +80,8 @@ fn main() {{ let a: Vec<String> = std::env::args().collect();
 let input=std::fs::read(&a[1]).unwrap();
 let output=fit::modify(&input,a[3].parse().unwrap(),Some(123456789)).unwrap();
 std::fs::write(&a[2],output).unwrap(); }}''')
-    deps=ROOT/'desktop/target/debug/deps'
-    anyhow=next(deps.glob('libanyhow-*.rlib'))
-    subprocess.run([RUSTC,'--edition=2021','-Awarnings',str(harness),'-L',str(deps),'--extern',f'anyhow={anyhow}','-o',str(temp/'check')],check=True)
+    anyhow=anyhow_rlib()
+    subprocess.run([RUSTC,'--edition=2021','-Awarnings',str(harness),'-L',str(anyhow.parent),'--extern',f'anyhow={anyhow}','-o',str(temp/'check')],check=True)
     audit=json.loads((ROOT/'desktop/tests/device_catalog_audit.json').read_text())
     for big in [False, True]:
         original=temp/'original.fit'; original.write_bytes(fixture(big))
