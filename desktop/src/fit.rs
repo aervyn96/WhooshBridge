@@ -39,10 +39,21 @@ fn word(bytes: &[u8], big: bool) -> u16 {
 }
 
 pub fn modify(input: &[u8], product: u16, unit_id: Option<u32>) -> Result<Vec<u8>> {
-    identity::normalize(&modify_base(input, product, unit_id)?, product, unit_id)
+    Ok(modify_with_start(input, product, unit_id)?.0)
 }
 
-fn modify_base(input: &[u8], product: u16, unit_id: Option<u32>) -> Result<Vec<u8>> {
+/// Normalize the FIT and return the activity start as Unix seconds so the
+/// uploader can identify a receipt-only import without relying on metadata.
+pub fn modify_with_start(
+    input: &[u8],
+    product: u16,
+    unit_id: Option<u32>,
+) -> Result<(Vec<u8>, Option<i64>)> {
+    let (output, start) = modify_base(input, product, unit_id)?;
+    Ok((identity::normalize(&output, product, unit_id)?, start))
+}
+
+fn modify_base(input: &[u8], product: u16, unit_id: Option<u32>) -> Result<(Vec<u8>, Option<i64>)> {
     ensure!(
         unit_id != Some(0),
         "L’identifiant d’unité Garmin ne peut pas être zéro"
@@ -73,6 +84,8 @@ fn modify_base(input: &[u8], product: u16, unit_id: Option<u32>) -> Result<Vec<u
     let mut mywhoosh = false;
     let mut samples = Vec::new();
     let mut sessions = Vec::new();
+    let mut session_start: Option<u32> = None;
+    let mut sample_start: Option<u32> = None;
     let mut last_timestamp: Option<u32> = None;
     while pos < end {
         let record_start = pos;
@@ -152,6 +165,9 @@ fn modify_base(input: &[u8], product: u16, unit_id: Option<u32>) -> Result<Vec<u
             } else {
                 summary::number(input, &fields, 253, def.big)
             };
+            if sample_start.is_none() && timestamp.is_some_and(|t| t > 0) {
+                sample_start = timestamp;
+            }
             samples.push(summary::Sample {
                 timestamp,
                 values: [
@@ -169,6 +185,10 @@ fn modify_base(input: &[u8], product: u16, unit_id: Option<u32>) -> Result<Vec<u
             }
         }
         if def.global == 18 {
+            if session_start.is_none() {
+                session_start =
+                    summary::number(input, &fields, 2, def.big).filter(|value| *value > 0);
+            }
             sessions.push(summary::Session {
                 start: record_start,
                 end: pos,
@@ -297,7 +317,11 @@ fn modify_base(input: &[u8], product: u16, unit_id: Option<u32>) -> Result<Vec<u
     }
     let checksum = crc(&output);
     output.extend(checksum.to_le_bytes());
-    Ok(output)
+    // FIT timestamps count seconds since 1989-12-31T00:00:00Z.
+    let start = session_start
+        .or(sample_start)
+        .map(|value| i64::from(value) + 631_065_600);
+    Ok((output, start))
 }
 
 #[cfg(test)]
@@ -327,7 +351,7 @@ mod tests {
     fn preserves_sensors_unknown_fields_and_timestamps() {
         for big in [false, true] {
             let input = fixture(big);
-            let output = modify_base(&input, 4062, None).unwrap();
+            let output = modify_base(&input, 4062, None).unwrap().0;
             assert_eq!(crc(&output), 0);
             assert!(output
                 .windows(b"Edge 840\0".len())
@@ -356,7 +380,7 @@ mod tests {
         input.extend(data);
         input.extend(crc(&input).to_le_bytes());
         for &(name, product, _) in crate::devices::DEVICES {
-            let output = modify_base(&input, product, None).unwrap();
+            let output = modify_base(&input, product, None).unwrap().0;
             assert_eq!(crc(&output), 0);
             assert_eq!(word(&output[32..34], false), 1);
             assert_eq!(word(&output[34..36], false), product);
@@ -367,7 +391,7 @@ mod tests {
             assert_eq!(word(&creator[25..27], false), product);
             assert_eq!(&creator[27..31], &[0; 4]);
             assert_eq!(&creator[31..creator.len() - 1], name.as_bytes());
-            let with_unit = modify_base(&input, product, Some(123456789)).unwrap();
+            let with_unit = modify_base(&input, product, Some(123456789)).unwrap().0;
             assert_eq!(&with_unit[36..40], &123456789u32.to_le_bytes());
             assert_eq!(&with_unit[67..71], &123456789u32.to_le_bytes());
             assert_eq!(crc(&with_unit), 0);
@@ -394,7 +418,7 @@ mod tests {
             input.extend(b".FIT");
             input.extend(data);
             input.extend(crc(&input).to_le_bytes());
-            let output = modify_base(&input, 4062, None).unwrap();
+            let output = modify_base(&input, 4062, None).unwrap().0;
             assert_eq!(crc(&output), 0);
             if manufacturer == 331 {
                 assert_eq!(
@@ -412,6 +436,24 @@ mod tests {
                 );
             }
         }
+    }
+    #[test]
+    fn extracts_session_start_time_as_unix_seconds() {
+        let mut data = vec![0x40, 0, 0, 0, 0, 3, 0, 1, 0, 1, 2, 0x84, 2, 2, 0x84];
+        data.extend([0, 4, 0, 0, 0, 0]);
+        data.extend([0x41, 0, 0, 18, 0, 1, 2, 4, 0x86]);
+        let fit_time = 1_000_000_000u32;
+        data.extend([1]);
+        data.extend(fit_time.to_le_bytes());
+        let mut input = vec![14, 0x20, 0, 0];
+        input.extend((data.len() as u32).to_le_bytes());
+        input.extend(b".FIT");
+        input.extend(crc(&input).to_le_bytes());
+        input.extend(data);
+        input.extend(crc(&input).to_le_bytes());
+        let (output, start) = modify_base(&input, 4062, None).unwrap();
+        assert_eq!(crc(&output), 0);
+        assert_eq!(start, Some(i64::from(fit_time) + 631_065_600));
     }
     #[test]
     fn rejects_corruption_and_every_truncation() {

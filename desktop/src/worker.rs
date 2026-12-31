@@ -158,7 +158,8 @@ impl Worker {
                                 ));
                                 let result: Result<UploadOutcome> = (|| {
                                     let original = source.download(&activity)?;
-                                    let modified = fit::modify(&original, product, unit_id)?;
+                                    let (modified, fit_start) =
+                                        fit::modify_with_start(&original, product, unit_id)?;
                                     if stop.load(Ordering::Relaxed) {
                                         anyhow::bail!("Annulé avant envoi");
                                     }
@@ -173,7 +174,11 @@ impl Worker {
                                         index as f32 / total as f32,
                                     ));
                                     // Tempfile is removed on every return path, including upload failure.
-                                    target.upload(temp.path(), &activity.name, activity.start_epoch)
+                                    target.upload(
+                                        temp.path(),
+                                        &activity.name,
+                                        fit_start.or(activity.start_epoch),
+                                    )
                                 })(
                                 );
                                 let refused = result

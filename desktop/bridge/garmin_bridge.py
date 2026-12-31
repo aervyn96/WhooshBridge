@@ -11,8 +11,8 @@ from datetime import datetime, timezone
 
 logging.disable(logging.CRITICAL)
 
-UPLOAD_POLL_DELAYS = (0, 1, 2, 3, 5, 8, 13)
-UPLOAD_START_TOLERANCE_SECONDS = 300
+UPLOAD_POLL_DELAYS = (0, 1, 2, 3, 5, 8, 13, 21)
+UPLOAD_START_TOLERANCE_SECONDS = 60
 
 
 def send(value):
