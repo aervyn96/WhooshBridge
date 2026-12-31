@@ -14,6 +14,7 @@ pub struct Activity {
     pub id: String,
     pub name: String,
     pub date: String,
+    pub start_epoch: Option<i64>,
     pub file_id: Value,
 }
 impl Activity {
@@ -29,13 +30,27 @@ impl Activity {
         let raw_date = ["date", "timestamp", "startTime", "createdAt"]
             .iter()
             .find_map(|k| value.get(k));
+        let numeric_seconds = raw_date.and_then(|v| {
+            v.as_i64()
+                .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
+                .map(|n| if n > 10_000_000_000 { n / 1000 } else { n })
+        });
+        let start_epoch = numeric_seconds.or_else(|| {
+            raw_date.and_then(|v| {
+                let text = v.as_str()?;
+                chrono::DateTime::parse_from_rfc3339(text)
+                    .ok()
+                    .map(|d| d.timestamp())
+                    .or_else(|| {
+                        chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S")
+                            .ok()
+                            .map(|d| d.and_utc().timestamp())
+                    })
+            })
+        });
         let date = raw_date
             .map(|v| {
-                if let Some(n) = v
-                    .as_i64()
-                    .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
-                {
-                    let seconds = if n > 10_000_000_000 { n / 1000 } else { n };
+                if let Some(seconds) = numeric_seconds {
                     if let Some(d) = chrono::DateTime::from_timestamp(seconds, 0) {
                         return d
                             .with_timezone(&chrono::Local)
@@ -58,6 +73,7 @@ impl Activity {
                 .unwrap_or("Sortie MyWhoosh")
                 .into(),
             date,
+            start_epoch,
             file_id,
         })
     }
@@ -146,6 +162,7 @@ mod tests {
         let a = Activity::parse(&json!({"_id":"ride", "title":"Test", "timestamp":1768039347000i64,"activityFileId":"f"})).unwrap();
         assert_eq!(a.id, "ride");
         assert_eq!(a.name, "Test");
+        assert_eq!(a.start_epoch, Some(1_768_039_347));
         assert!(a.date.contains("2026"));
         assert!(Activity::parse(&json!({"id":"missing-file"})).is_none());
     }

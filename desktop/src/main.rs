@@ -133,6 +133,7 @@ impl App {
                     id: i.to_string(),
                     name: format!("MyWhoosh - {name}"),
                     date: format!("{:02}/11/2026 · 18:30", 6 - i),
+                    start_epoch: None,
                     file_id: serde_json::Value::Null,
                 })
                 .collect();

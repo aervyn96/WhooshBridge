@@ -173,7 +173,7 @@ impl Worker {
                                         index as f32 / total as f32,
                                     ));
                                     // Tempfile is removed on every return path, including upload failure.
-                                    target.upload(temp.path(), &activity.name)
+                                    target.upload(temp.path(), &activity.name, activity.start_epoch)
                                 })(
                                 );
                                 let refused = result

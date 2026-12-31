@@ -295,6 +295,7 @@ mod tests {
             id: "ride".into(),
             name: "Synthetic".into(),
             date: "2026-01-01".into(),
+            start_epoch: None,
             file_id: Value::Null,
         };
         let cache = HashMap::from([("ride".into(), a)]);

@@ -6,8 +6,13 @@ Python is bundled by PyInstaller for the macOS .app.
 import json
 import logging
 import sys
+import time
+from datetime import datetime, timezone
 
 logging.disable(logging.CRITICAL)
+
+UPLOAD_POLL_DELAYS = (0, 1, 2, 3, 5, 8, 13)
+UPLOAD_START_TOLERANCE_SECONDS = 300
 
 
 def send(value):
@@ -60,13 +65,93 @@ def classify_upload(response):
     return {"type": "error", "code": "upload_unconfirmed_result" if isinstance(result, dict) else "upload_unconfirmed_body", "message": "Réponse Garmin sans confirmation d’import. Vérifiez Garmin Connect avant de réessayer."}
 
 
-def upload_with_title(client, path, title):
-    """Upload first; only rename once Garmin has confirmed an activity ID."""
+def _activity_rows(response):
+    rows = response.get("activityList") if isinstance(response, dict) else response
+    return rows if isinstance(rows, list) else []
+
+
+def _activity_start(row):
+    begin = row.get("beginTimestamp")
+    if isinstance(begin, str) and begin.isdigit():
+        begin = int(begin)
+    if isinstance(begin, (int, float)) and not isinstance(begin, bool):
+        return begin / 1000 if begin > 10_000_000_000 else begin
+    text = row.get("startTimeGMT")
+    if not isinstance(text, str):
+        return None
+    try:
+        value = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.timestamp()
+
+
+def _recent_activity_ids(client):
+    try:
+        rows = _activity_rows(client.get_activities(0, 20))
+    except Exception:
+        return None
+    ids = set()
+    for row in rows:
+        if isinstance(row, dict):
+            activity_id = row.get("activityId")
+            if isinstance(activity_id, (int, str)) and not isinstance(activity_id, bool) and str(activity_id):
+                ids.add(str(activity_id))
+    return ids
+
+
+def _new_matching_activity(client, start, before_ids):
+    try:
+        rows = _activity_rows(client.get_activities(0, 20))
+    except Exception:
+        return None
+    best = None
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        activity_id = row.get("activityId")
+        if not isinstance(activity_id, (int, str)) or isinstance(activity_id, bool) or not str(activity_id) or str(activity_id) in before_ids:
+            continue
+        started = _activity_start(row)
+        if started is None:
+            continue
+        delta = abs(started - start)
+        if delta <= UPLOAD_START_TOLERANCE_SECONDS and (best is None or delta < best[0]):
+            best = (delta, activity_id)
+    return best[1] if best else None
+
+
+def _wait_for_imported_activity(client, start, before_ids):
+    if not isinstance(start, (int, float)) or isinstance(start, bool) or start <= 0 or before_ids is None:
+        return None
+    for delay in UPLOAD_POLL_DELAYS:
+        if delay:
+            time.sleep(delay)
+        activity_id = _new_matching_activity(client, start, before_ids)
+        if activity_id is not None:
+            return activity_id
+    return None
+
+
+def upload_with_title(client, path, title, start=None):
+    """Upload, then rename without ever touching duplicates or older activities."""
+    has_title = isinstance(title, str) and bool(title.strip())
+    has_start = isinstance(start, (int, float)) and not isinstance(start, bool) and start > 0
+    before_ids = _recent_activity_ids(client) if has_title and has_start else None
     result = classify_upload(client.upload_activity(path))
-    if result["type"] != "uploaded" or not isinstance(title, str) or not title.strip():
+    if not has_title:
+        return result
+    activity_id = result.get("activity_id") if result["type"] == "uploaded" else None
+    if result["type"] == "received":
+        activity_id = _wait_for_imported_activity(client, start, before_ids)
+        if activity_id is not None:
+            result = {"type": "uploaded", "activity_id": activity_id}
+    if activity_id is None:
         return result
     try:
-        client.set_activity_name(str(result["activity_id"]), title)
+        client.set_activity_name(str(activity_id), title)
         result["title_applied"] = True
     except Exception:
         # The upload is already confirmed; a rename failure is only a warning.
@@ -184,7 +269,7 @@ def main():
                 client = candidate
                 send(checkpoint(client, {"type": "ready"}))
             elif request["op"] == "upload" and client is not None:
-                send(checkpoint(client, upload_with_title(client, request["path"], request.get("name"))))
+                send(checkpoint(client, upload_with_title(client, request["path"], request.get("name"), request.get("start"))))
             else:
                 send({"type": "error", "code": "session_missing", "message": "Reconnectez-vous à Garmin Connect."})
         except Exception as exc:

@@ -1,4 +1,5 @@
 """Offline protocol tests; never log in or upload to a real account."""
+from datetime import datetime, timezone
 import importlib.util
 from pathlib import Path
 from unittest import TestCase, main
@@ -198,6 +199,69 @@ class BridgeTests(TestCase):
             {"op": "upload", "path": "test.fit", "name": "Ride title"},
         ], Fake)[-1]
         self.assertEqual(result, {"type": "uploaded", "activity_id": 321, "title_applied": False})
+        self.assertNotIn("private", str(result))
+
+    def test_receipt_upload_matches_new_activity_by_start_and_renames(self):
+        start = datetime(2026, 12, 31, 8, 23, tzinfo=timezone.utc).timestamp()
+        renamed = []
+        class Fake:
+            def __init__(self, *args, **kwargs):
+                self.rows = [{"activityId": 100, "startTimeGMT": "2026-12-31 08:23:00"}]
+            def login(self): pass
+            def get_activities(self, offset, limit):
+                return {"activityList": list(self.rows)}
+            def upload_activity(self, path):
+                self.rows.insert(0, {"activityId": 200, "startTimeGMT": "2026-12-31 08:23:00"})
+                return {"detailedImportResult": {"uploadId": 99, "successes": [], "failures": []}}
+            def set_activity_name(self, activity_id, title):
+                renamed.append((activity_id, title))
+        title = "MyWhoosh - Montreal"
+        result = self.run_protocol([
+            {"op": "login", "email": "test", "password": "test"},
+            {"op": "upload", "path": "test.fit", "name": title, "start": start},
+        ], Fake)
+        self.assertEqual(result[-1], {"type": "uploaded", "activity_id": 200, "title_applied": True})
+        self.assertEqual(renamed, [("200", title)])
+
+    def test_unmatched_receipt_stays_received_and_never_renames_old_activity(self):
+        start = datetime(2026, 12, 31, 8, 23, tzinfo=timezone.utc).timestamp()
+        renamed = []
+        class Fake:
+            def __init__(self, *args, **kwargs):
+                self.rows = [{"activityId": 100, "beginTimestamp": int(start * 1000)}]
+            def login(self): pass
+            def get_activities(self, offset, limit):
+                return list(self.rows)
+            def upload_activity(self, path):
+                return {"detailedImportResult": {"uploadId": 99, "successes": [], "failures": []}}
+            def set_activity_name(self, activity_id, title):
+                renamed.append((activity_id, title))
+        with patch.object(bridge, "UPLOAD_POLL_DELAYS", (0,)):
+            result = self.run_protocol([
+                {"op": "login", "email": "test", "password": "test"},
+                {"op": "upload", "path": "test.fit", "name": "Ride", "start": start},
+            ], Fake)
+        self.assertEqual(result[-1], {"type": "received", "code": "upload_received"})
+        self.assertEqual(renamed, [])
+
+    def test_receipt_title_failure_keeps_new_activity_confirmed(self):
+        start = datetime(2026, 12, 31, 8, 23, tzinfo=timezone.utc).timestamp()
+        class Fake:
+            def __init__(self, *args, **kwargs):
+                self.rows = []
+            def login(self): pass
+            def get_activities(self, offset, limit):
+                return list(self.rows)
+            def upload_activity(self, path):
+                self.rows.insert(0, {"activityId": 200, "beginTimestamp": int(start * 1000)})
+                return {"detailedImportResult": {"uploadId": 99, "successes": [], "failures": []}}
+            def set_activity_name(self, activity_id, title):
+                raise RuntimeError("private token")
+        result = self.run_protocol([
+            {"op": "login", "email": "test", "password": "test"},
+            {"op": "upload", "path": "test.fit", "name": "Ride", "start": start},
+        ], Fake)[-1]
+        self.assertEqual(result, {"type": "uploaded", "activity_id": 200, "title_applied": False})
         self.assertNotIn("private", str(result))
 
     def test_renames_only_confirmed_upload_with_title(self):
