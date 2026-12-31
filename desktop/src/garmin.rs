@@ -10,6 +10,7 @@ use std::{
 
 pub enum UploadOutcome {
     Imported,
+    ImportedTitleNotApplied,
     Duplicate,
     Received,
 }
@@ -167,9 +168,22 @@ impl Garmin {
             }
         }
     }
-    pub fn upload(&mut self, path: &Path) -> Result<UploadOutcome> {
-        self.send(json!({"op":"upload","path":path}))?;
-        match self.receive()?["type"].as_str() {
+    pub fn upload(
+        &mut self,
+        path: &Path,
+        name: &str,
+        start_epoch: Option<i64>,
+    ) -> Result<UploadOutcome> {
+        let request = match start_epoch {
+            Some(start) => json!({"op":"upload","path":path,"name":name,"start":start}),
+            None => json!({"op":"upload","path":path,"name":name}),
+        };
+        self.send(request)?;
+        let response = self.receive()?;
+        match response["type"].as_str() {
+            Some("uploaded") if response["title_applied"] == false => {
+                Ok(UploadOutcome::ImportedTitleNotApplied)
+            }
             Some("uploaded") => Ok(UploadOutcome::Imported),
             Some("duplicate") => Ok(UploadOutcome::Duplicate),
             Some("received") => Ok(UploadOutcome::Received),

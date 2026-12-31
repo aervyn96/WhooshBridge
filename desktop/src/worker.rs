@@ -13,6 +13,10 @@ use std::{
     },
 };
 
+pub const IMPORTED_MESSAGE: &str = "Import confirmé";
+pub const IMPORTED_TITLE_NOT_APPLIED_MESSAGE: &str =
+    "Import confirmé. Le titre n’a pas pu être appliqué dans Garmin Connect.";
+
 #[derive(Debug)]
 pub struct AuthRequired(pub &'static str);
 impl std::fmt::Display for AuthRequired {
@@ -154,7 +158,8 @@ impl Worker {
                                 ));
                                 let result: Result<UploadOutcome> = (|| {
                                     let original = source.download(&activity)?;
-                                    let modified = fit::modify(&original, product, unit_id)?;
+                                    let (modified, fit_start) =
+                                        fit::modify_with_start(&original, product, unit_id)?;
                                     if stop.load(Ordering::Relaxed) {
                                         anyhow::bail!("Annulé avant envoi");
                                     }
@@ -169,7 +174,11 @@ impl Worker {
                                         index as f32 / total as f32,
                                     ));
                                     // Tempfile is removed on every return path, including upload failure.
-                                    target.upload(temp.path())
+                                    target.upload(
+                                        temp.path(),
+                                        &activity.name,
+                                        fit_start.or(activity.start_epoch),
+                                    )
                                 })(
                                 );
                                 let refused = result
@@ -178,7 +187,10 @@ impl Worker {
                                     .and_then(|e| e.downcast_ref::<AuthRequired>())
                                     .map(|a| a.0);
                                 let (message, success) = match result {
-                                    Ok(UploadOutcome::Imported) => ("Import confirmé".to_owned(), true),
+                                    Ok(UploadOutcome::Imported) => (IMPORTED_MESSAGE.to_owned(), true),
+                                    Ok(UploadOutcome::ImportedTitleNotApplied) => {
+                                        (IMPORTED_TITLE_NOT_APPLIED_MESSAGE.to_owned(), true)
+                                    }
                                     Ok(UploadOutcome::Duplicate) => ("Déjà sur Garmin Connect".to_owned(), true),
                                     Ok(UploadOutcome::Received) => ("Fichier reçu par Garmin. Le traitement peut prendre un moment ; consultez Garmin Connect.".into(), true),
                                     Err(e) => {
